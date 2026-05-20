@@ -17,12 +17,12 @@ public class FacturaService : IFacturaService
     }
 
     public Factura GenerarFactura(IPedido pedido, ResolucionDIAN resolucion, string nitEmpresa,
-                                  Cliente cliente, string nitCliente)
+                                  Cliente cliente, string nitCliente, double totalPagado)
     {
         if (pedido == null) throw new ArgumentNullException(nameof(pedido));
         if (!resolucion.EstaVigente())
             throw new InvalidOperationException("La resolución DIAN no está vigente");
-        var factura = new Factura(_siguienteId++, pedido, resolucion, nitEmpresa, cliente, nitCliente);
+        var factura = new Factura(_siguienteId++, pedido, resolucion, nitEmpresa, cliente, nitCliente, totalPagado);
         _repo.Agregar(factura);
         return factura;
     }

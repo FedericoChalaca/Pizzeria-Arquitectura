@@ -102,7 +102,7 @@ public class ConsolaFranquicia
             _   => "local"
         };
 
-        IMedioPago pago = SeleccionarMedioPago();
+        IMedioPago pago = tipo == "rappi" ? SeleccionarMedioPagoConRappi() : SeleccionarMedioPago();
         IPedido pedido;
 
         try
@@ -377,10 +377,6 @@ public class ConsolaFranquicia
         var pago = SeleccionarMedioPago();
         pago.ProcesarPago(totalFinal);
         _fidelizacionService.AcumularPuntos(cliente, totalFinal);
-        var terminoCorrecto = _inventarioService.DescontarInsumos(pedidoSeleccionado);
-        if (!terminoCorrecto)
-            Console.WriteLine("  ⚠ Algunos insumos no se pudieron descontar porque no había suficiente stock.");
-
         _pedidoService.ConfirmarPedido(pedidoSeleccionado.Id);
 
         var resolucion = _empresa.GetResolucionVigente();
@@ -389,7 +385,7 @@ public class ConsolaFranquicia
             try
             {
                 var factura = _facturaService.GenerarFactura(
-                    pedidoSeleccionado, resolucion, _empresa.Nit.Valor, cliente, "000000000");
+                    pedidoSeleccionado, resolucion, _empresa.Nit.Valor, cliente, "000000000", totalFinal);
                 ImprimirFactura(factura, descuentoCumple, descuentoPuntos);
             }
             catch (Exception ex)
@@ -465,13 +461,11 @@ public class ConsolaFranquicia
         }
 
         Console.WriteLine($"\n  {"TOTAL A PAGAR",-34} ${totalFinal:N0}");
-        var pago = SeleccionarMedioPago();
+        var pago = pedidoSeleccionado is DomicilioRappi
+            ? SeleccionarMedioPagoConRappi()
+            : SeleccionarMedioPago();
         pago.ProcesarPago(totalFinal);
         _fidelizacionService.AcumularPuntos(pedidoSeleccionado.Cliente, totalFinal);
-        var terminoCorrecto = _inventarioService.DescontarInsumos(pedidoSeleccionado);
-        if (!terminoCorrecto)
-            Console.WriteLine("  ⚠ Algunos insumos no se pudieron descontar porque no había suficiente stock.");
-
         _pedidoService.ConfirmarPedido(pedidoSeleccionado.Id);
 
         var resolucion = _empresa.GetResolucionVigente();
@@ -480,7 +474,7 @@ public class ConsolaFranquicia
             try
             {
                 var factura = _facturaService.GenerarFactura(
-                    pedidoSeleccionado, resolucion, _empresa.Nit.Valor, pedidoSeleccionado.Cliente, "000000000");
+                    pedidoSeleccionado, resolucion, _empresa.Nit.Valor, pedidoSeleccionado.Cliente, "000000000", totalFinal);
                 ImprimirFactura(factura, descuentoCumple, descuentoPuntos);
             }
             catch (Exception ex)
@@ -506,13 +500,18 @@ public class ConsolaFranquicia
         foreach (var item in factura.Pedido.GetItems())
             Console.WriteLine($"  {item.Cantidad}x {item.Producto.Nombre,-32} ${item.Subtotal:N0}");
         Console.WriteLine("──────────────────────────────────────────");
-        Console.WriteLine($"  {"Subtotal",-36} ${factura.TotalCliente:N0}");
+        // Subtotal bruto = suma de ítems antes de descuentos
+        double subtotalBruto = factura.Pedido.CalcularTotalCliente();
+        Console.WriteLine($"  {"Subtotal",-36} ${subtotalBruto:N0}");
         if (descuentoCumple > 0)
             Console.WriteLine($"  {"Desc. cumpleaños (10%)",-36} -${descuentoCumple:N0}");
         if (descuentoPuntos > 0)
             Console.WriteLine($"  {"Desc. puntos canjeados",-36} -${descuentoPuntos:N0}");
-        Console.WriteLine($"  {"IVA (19%)",-36} ${factura.Iva:N0}");
-        Console.WriteLine($"  {"TOTAL NETO PIZZERÍA",-36} ${factura.TotalNetoPizzeria:N0}");
+        Console.WriteLine($"  {"TOTAL COBRADO",-36} ${factura.TotalCliente:N0}");
+        Console.WriteLine("──────────────────────────────────────────");
+        Console.WriteLine("  Desglose DIAN (precios con IVA incluido):");
+        Console.WriteLine($"  {"  Base gravable",-36} ${factura.TotalNetoPizzeria:N0}");
+        Console.WriteLine($"  {"  IVA incluido (19%)",-36} ${factura.Iva:N0}");
         Console.WriteLine("══════════════════════════════════════════");
     }
 
@@ -610,14 +609,21 @@ public class ConsolaFranquicia
         };
     }
 
-    private void ProcesarPagoYConfirmar(IPedido pedido, Cliente cliente, IMedioPago pago)
+    private IMedioPago SeleccionarMedioPagoConRappi()
     {
-        double total = pedido.CalcularTotalCliente();
-        double totalFinal = _fidelizacionService.AplicarDescuentoCumpleanos(cliente, total);
-        pago.ProcesarPago(totalFinal);
-        _fidelizacionService.AcumularPuntos(cliente, totalFinal);
-        _pedidoService.ConfirmarPedido(pedido.Id);
-        Console.WriteLine($"\n✓ Pedido #{pedido.Id} confirmado — ${totalFinal:N0} — {pago.GetNombre()}");
+        Console.WriteLine("\nMedio de pago:");
+        Console.WriteLine("  1) RappiPago");
+        Console.WriteLine("  2) Efectivo");
+        Console.WriteLine("  3) Tarjeta");
+        Console.WriteLine("  4) Transferencia");
+        Console.Write("> ");
+        return Console.ReadLine() switch
+        {
+            "1" => new RappiPago(),
+            "3" => new Tarjeta(),
+            "4" => new Transferencia(),
+            _   => new Efectivo()
+        };
     }
 
     private void LoopAgregarProductos(IPedido pedido)
@@ -645,19 +651,30 @@ public class ConsolaFranquicia
         }
     }
 
+    private Insumo? BuscarInsumoPorId(int id) =>
+        _franquicia.GetStockInsumos().FirstOrDefault(s => s.Insumo.Id == id)?.Insumo;
+
+    private bool VerificarYAdvertirStock(Insumo? insumo, string nombre)
+    {
+        if (insumo == null) return true;
+        var stock = _franquicia.BuscarStock(insumo);
+        if (stock == null || stock.CantidadActual < 1)
+        {
+            Console.WriteLine($"  ✗ Sin stock de {nombre}.");
+            return false;
+        }
+        return true;
+    }
+
     private List<Ingrediente> ObtenerIngredientesBasePizza()
     {
         var ingredientes = new List<Ingrediente>();
-        var insumos = _franquicia.GetStockInsumos();
-
-        var harina = insumos.FirstOrDefault(s => s.Insumo.Nombre.Contains("Harina", StringComparison.OrdinalIgnoreCase))?.Insumo;
-        var queso = insumos.FirstOrDefault(s => s.Insumo.Nombre.Contains("Queso", StringComparison.OrdinalIgnoreCase))?.Insumo;
-        var tomate = insumos.FirstOrDefault(s => s.Insumo.Nombre.Contains("Tomate", StringComparison.OrdinalIgnoreCase))?.Insumo;
-
+        var harina = BuscarInsumoPorId(1);
+        var queso  = BuscarInsumoPorId(2);
+        var tomate = BuscarInsumoPorId(3);
         if (harina != null) ingredientes.Add(new Ingrediente("Harina", 0, false, harina));
-        if (queso != null) ingredientes.Add(new Ingrediente("Queso", 0, false, queso));
+        if (queso  != null) ingredientes.Add(new Ingrediente("Queso", 0, false, queso));
         if (tomate != null) ingredientes.Add(new Ingrediente("Salsa de tomate", 0, false, tomate));
-
         return ingredientes;
     }
 
@@ -696,9 +713,9 @@ public class ConsolaFranquicia
         Console.Write("  > ");
         switch (Console.ReadLine())
         {
-            case "1": pizza = new QuesoExtra(pizza); break;
-            case "2": pizza = new Tocineta(pizza); break;
-            case "3": pizza = new Champinones(pizza); break;
+            case "1": pizza = new QuesoExtra(pizza, insumo: BuscarInsumoPorId(4)); break;
+            case "2": pizza = new Tocineta(pizza, insumo: BuscarInsumoPorId(5)); break;
+            case "3": pizza = new Champinones(pizza, insumo: BuscarInsumoPorId(6)); break;
         }
 
         pizza.CambiarEstado(new PizzaRecibida());
@@ -709,6 +726,7 @@ public class ConsolaFranquicia
         }
 
         _cocina.PrepararPizza(pizza);
+        _inventarioService.DescontarIngredientesPizza(pizza, _franquicia);
         pedido.AgregarItem(pizza, 1);
         Console.WriteLine($"  ✓ {pizza.Nombre} ({tamano}) — ${pizza.CalcularPrecio():N0}");
     }
@@ -721,15 +739,19 @@ public class ConsolaFranquicia
         Console.WriteLine("    3) Agua           - $3.000");
         Console.WriteLine("    4) Cerveza        - $7.000");
         Console.Write("  > ");
-        Bebida b = Console.ReadLine() switch
+        var opcion = Console.ReadLine();
+        var (id, nombre, precio, vol, alcohol) = opcion switch
         {
-            "1" => new Bebida(1, "Gaseosa 350ml", 4000, 350),
-            "2" => new Bebida(2, "Gaseosa 600ml", 6000, 600),
-            "3" => new Bebida(3, "Agua", 3000, 500),
-            "4" => new Bebida(4, "Cerveza", 7000, 330, true),
-            _   => new Bebida(1, "Gaseosa 350ml", 4000, 350)
+            "2" => (8,  "Gaseosa 600ml", 6000.0, 600.0, false),
+            "3" => (9,  "Agua",          3000.0, 500.0, false),
+            "4" => (10, "Cerveza",       7000.0, 330.0, true),
+            _   => (7,  "Gaseosa 350ml", 4000.0, 350.0, false)
         };
+        var insumo = BuscarInsumoPorId(id);
+        if (!VerificarYAdvertirStock(insumo, nombre)) return;
+        var b = new Bebida(id, nombre, precio, vol, alcohol, insumo);
         pedido.AgregarItem(b, 1);
+        if (insumo != null) _inventarioService.DescontarUnidad(insumo, _franquicia);
         Console.WriteLine($"  ✓ {b.Nombre} — ${b.CalcularPrecio():N0}");
     }
 
@@ -740,14 +762,18 @@ public class ConsolaFranquicia
         Console.WriteLine("    2) Alitas BBQ      - $18.000");
         Console.WriteLine("    3) Ensalada César  - $12.000");
         Console.Write("  > ");
-        Entrada e = Console.ReadLine() switch
+        var opcion = Console.ReadLine();
+        var (id, nombre, precio) = opcion switch
         {
-            "1" => new Entrada(1, "Palitos de ajo", 8000),
-            "2" => new Entrada(2, "Alitas BBQ", 18000),
-            "3" => new Entrada(3, "Ensalada César", 12000),
-            _   => new Entrada(1, "Palitos de ajo", 8000)
+            "2" => (12, "Alitas BBQ",     18000.0),
+            "3" => (13, "Ensalada César", 12000.0),
+            _   => (11, "Palitos de ajo",  8000.0)
         };
+        var insumo = BuscarInsumoPorId(id);
+        if (!VerificarYAdvertirStock(insumo, nombre)) return;
+        var e = new Entrada(id, nombre, precio, insumo: insumo);
         pedido.AgregarItem(e, 1);
+        if (insumo != null) _inventarioService.DescontarUnidad(insumo, _franquicia);
         Console.WriteLine($"  ✓ {e.Nombre} — ${e.CalcularPrecio():N0}");
     }
 
@@ -758,14 +784,18 @@ public class ConsolaFranquicia
         Console.WriteLine("    2) Brownie   - $9.000");
         Console.WriteLine("    3) Helado    - $7.000");
         Console.Write("  > ");
-        Postre p = Console.ReadLine() switch
+        var opcion = Console.ReadLine();
+        var (id, nombre, precio, tipo) = opcion switch
         {
-            "1" => new Postre(1, "Tiramisú", 12000, "Italiano", 1),
-            "2" => new Postre(2, "Brownie", 9000, "Americano", 1),
-            "3" => new Postre(3, "Helado", 7000, "Clásico", 1),
-            _   => new Postre(1, "Tiramisú", 12000, "Italiano", 1)
+            "2" => (15, "Brownie",  9000.0, "Americano"),
+            "3" => (16, "Helado",   7000.0, "Clásico"),
+            _   => (14, "Tiramisú", 12000.0, "Italiano")
         };
+        var insumo = BuscarInsumoPorId(id);
+        if (!VerificarYAdvertirStock(insumo, nombre)) return;
+        var p = new Postre(id, nombre, precio, tipo, 1, insumo);
         pedido.AgregarItem(p, 1);
+        if (insumo != null) _inventarioService.DescontarUnidad(insumo, _franquicia);
         Console.WriteLine($"  ✓ {p.Nombre} — ${p.CalcularPrecio():N0}");
     }
 

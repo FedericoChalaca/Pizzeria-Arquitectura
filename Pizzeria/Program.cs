@@ -65,33 +65,99 @@ franquiciaCentro.AgregarMesa(new Mesa(1, 1, 4, franquiciaCentro));
 franquiciaCentro.AgregarMesa(new Mesa(2, 2, 6, franquiciaCentro));
 franquiciaCentro.AgregarMesa(new Mesa(3, 3, 2, franquiciaCentro));
 
-// ── 6. Inventario ─────────────────────────────────────────
-var insumoHarina   = new Insumo(1, "Harina", "kg", "Harina de trigo");
-var insumoQueso    = new Insumo(2, "Queso", "kg", "Queso mozzarella");
-var insumoTomate   = new Insumo(3, "Salsa de tomate", "litros", "Salsa italiana");
+// ── 6. Catálogo de insumos ────────────────────────────────
+// Ingredientes pizza base
+var insumoHarina   = new Insumo(1, "Harina",          "kg",     "Harina de trigo");
+var insumoQueso    = new Insumo(2, "Queso",            "kg",     "Queso mozzarella");
+var insumoTomate   = new Insumo(3, "Salsa de tomate",  "litros", "Salsa italiana");
+// Extras pizza
+var insumoQuesoExtra  = new Insumo(4, "Queso Extra",   "porción", "Porción extra de queso mozzarella");
+var insumoTocineta    = new Insumo(5, "Tocineta",      "porción", "Tocineta ahumada");
+var insumoChampinones = new Insumo(6, "Champiñones",   "porción", "Champiñones frescos");
+// Bebidas
+var insumoGaseosa350  = new Insumo(7,  "Gaseosa 350ml", "und", "Gaseosa en lata 350ml");
+var insumoGaseosa600  = new Insumo(8,  "Gaseosa 600ml", "und", "Gaseosa en botella 600ml");
+var insumoAgua        = new Insumo(9,  "Agua",           "und", "Agua mineral 500ml");
+var insumoCerveza     = new Insumo(10, "Cerveza",        "und", "Cerveza 330ml");
+// Entradas
+var insumoPalitos   = new Insumo(11, "Palitos de ajo",  "porción", "Palitos de ajo al horno");
+var insumoAlitas    = new Insumo(12, "Alitas BBQ",      "porción", "Alitas de pollo BBQ");
+var insumoEnsalada  = new Insumo(13, "Ensalada César",  "porción", "Ensalada César clásica");
+// Postres
+var insumoTiramisu  = new Insumo(14, "Tiramisú", "porción", "Tiramisú italiano");
+var insumoBrownie   = new Insumo(15, "Brownie",  "porción", "Brownie de chocolate");
+var insumoHelado    = new Insumo(16, "Helado",   "porción", "Helado artesanal");
 
-franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoHarina, 50, 10, franquiciaCentro));
-franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoQueso,  20,  5, franquiciaCentro));
-franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoTomate, 30,  8, franquiciaCentro));
+// ── 7. Stock inicial – Franquicia Centro ──────────────────
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoHarina,      50,  10, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoQueso,       20,   5, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoTomate,      30,   8, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoQuesoExtra,  50,  10, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoTocineta,    50,  10, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoChampinones, 50,  10, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoGaseosa350,  100, 20, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoGaseosa600,  60,  12, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoAgua,        80,  20, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoCerveza,     48,  12, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoPalitos,     30,   5, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoAlitas,      20,   3, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoEnsalada,    20,   3, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoTiramisu,    15,   3, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoBrownie,     20,   5, franquiciaCentro));
+franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoHelado,      25,   5, franquiciaCentro));
 
-// ── 7. Distribuidor e inventario de insumos ─────────────────
+// ── 8. Distribuidor y precios mayoristas ─────────────────
 var distribuidorLocal = new Distribuidor(1, "Distribuidora Local", "3100000000", "ventas@distrilocal.com");
-var precioHarina = new PrecioMayorista(insumoHarina, distribuidorLocal, 1500, 10, DateTime.Now.AddMonths(3));
-var precioQueso = new PrecioMayorista(insumoQueso, distribuidorLocal, 12000, 5, DateTime.Now.AddMonths(3));
-var precioTomate = new PrecioMayorista(insumoTomate, distribuidorLocal, 8000, 5, DateTime.Now.AddMonths(3));
-distribuidorLocal.AgregarPrecio(precioHarina);
-distribuidorLocal.AgregarPrecio(precioQueso);
-distribuidorLocal.AgregarPrecio(precioTomate);
+var fechaVig = DateTime.Now.AddMonths(6);
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoHarina,      distribuidorLocal,  1500,  10, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoQueso,       distribuidorLocal, 12000,   5, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoTomate,      distribuidorLocal,  8000,   5, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoQuesoExtra,  distribuidorLocal,  1500,  10, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoTocineta,    distribuidorLocal,  2000,  10, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoChampinones, distribuidorLocal,  1200,  10, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoGaseosa350,  distribuidorLocal,  1500,  24, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoGaseosa600,  distribuidorLocal,  2500,  24, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoAgua,        distribuidorLocal,   800,  24, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoCerveza,     distribuidorLocal,  3000,  24, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoPalitos,     distribuidorLocal,  3000,   5, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoAlitas,      distribuidorLocal,  7000,   5, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoEnsalada,    distribuidorLocal,  4000,   5, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoTiramisu,    distribuidorLocal,  4500,   5, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoBrownie,     distribuidorLocal,  3000,  10, fechaVig));
+distribuidorLocal.AgregarPrecio(new PrecioMayorista(insumoHelado,      distribuidorLocal,  2000,  10, fechaVig));
 
 // ── 8. Convenio Rappi ─────────────────────────────────────
 var convenioRappi = new ConvenioRappi(1, franquiciaCentro, 0.25, DateTime.Now);
 franquiciaCentro.EstablecerConvenioRappi(convenioRappi);
 
-// ── 8. Franquicia Norte ───────────────────────────────────
+// ── Franquicia Norte ──────────────────────────────────────
 var franquiciaNorte = franquiciaService.CrearFranquicia(
     empresa, "Pizzeria Norte", "Calle 80 #45-10", "Bolívar", "Cartagena", "Norte", "3008765432");
 var gerenteNorte = new Gerente(5, "Ana Martínez", "50505050", "3005555555", 4000000, franquiciaNorte);
 franquiciaService.AsignarEmpleado(franquiciaNorte, gerenteNorte);
+var chefNorte   = new Chef(6, "Pedro Ruiz",    "60606060", "3006666666", 2500000, franquiciaNorte, "Pizzas tradicionales");
+var meseroNorte = new Mesero(7, "Sofía Vargas", "70707070", "3007777777", 1800000, franquiciaNorte, "Tarde");
+franquiciaService.AsignarEmpleado(franquiciaNorte, chefNorte);
+franquiciaService.AsignarEmpleado(franquiciaNorte, meseroNorte);
+franquiciaNorte.AgregarMesa(new Mesa(4, 1, 4, franquiciaNorte));
+franquiciaNorte.AgregarMesa(new Mesa(5, 2, 6, franquiciaNorte));
+// Stock inicial Norte
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoHarina,      30,  10, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoQueso,       12,   5, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoTomate,      20,   8, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoQuesoExtra,  30,  10, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoTocineta,    30,  10, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoChampinones, 30,  10, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoGaseosa350,  60,  20, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoGaseosa600,  36,  12, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoAgua,        48,  20, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoCerveza,     24,  12, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoPalitos,     20,   5, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoAlitas,      12,   3, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoEnsalada,    12,   3, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoTiramisu,    10,   3, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoBrownie,     12,   5, franquiciaNorte));
+franquiciaNorte.AgregarStockInsumo(new StockInsumo(insumoHelado,      15,   5, franquiciaNorte));
 
 // ── 9. Observer: notificador de stock bajo ────────────────
 inventario.SuscribirObservador(new NotificadorStockBajo());

@@ -19,7 +19,7 @@ public class Factura : Pizzeria.Domain.Shared.IAggregateRoot
     public IPedido Pedido { get; private set; }
 
     public Factura(int id, IPedido pedido, ResolucionDIAN resolucion, string nitEmpresa,
-                   Cliente cliente, string nitCliente, double porcentajeIva = 0.19)
+                   Cliente cliente, string nitCliente, double totalPagado, double porcentajeIva = 0.19)
     {
         Id = id;
         Pedido = pedido;
@@ -29,9 +29,10 @@ public class Factura : Pizzeria.Domain.Shared.IAggregateRoot
         NitEmpresa = nitEmpresa;
         NitCliente = nitCliente;
         NombreCliente = cliente.Nombre;
-        TotalCliente = pedido.CalcularTotalCliente();
-        TotalNetoPizzeria = pedido.CalcularCostoParaPizzeria();
-        Iva = TotalCliente * porcentajeIva;
+        TotalCliente = totalPagado;
+        // Precios incluyen IVA → se extrae: IVA = Total * 19/119
+        Iva = Math.Round(totalPagado * porcentajeIva / (1 + porcentajeIva), 0);
+        TotalNetoPizzeria = Math.Round(totalPagado - Iva, 0);
         Cufe = GenerarCUFE();
     }
 

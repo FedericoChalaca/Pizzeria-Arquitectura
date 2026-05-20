@@ -43,6 +43,21 @@ public class InventarioService
                 if (!DescontarInsumos(pizza, item.Cantidad, pedido.Franquicia))
                     todosOk = false;
             }
+            else if (item.Producto.InsumoVinculado != null)
+            {
+                var stock = pedido.Franquicia.BuscarStock(item.Producto.InsumoVinculado);
+                if (stock == null || !stock.Descontar(item.Cantidad))
+                {
+                    todosOk = false;
+                    continue;
+                }
+                if (stock.EsBajoStock())
+                {
+                    var evento = new StockBajoEvento(stock.Insumo, stock.CantidadActual, pedido.Franquicia);
+                    foreach (var obs in _observadoresStock)
+                        obs.Actualizar(evento);
+                }
+            }
         }
         return todosOk;
     }
@@ -70,6 +85,35 @@ public class InventarioService
             }
         }
         return ok;
+    }
+
+    public bool DescontarUnidad(Insumo insumo, Franquicia f)
+    {
+        var stock = f.BuscarStock(insumo);
+        if (stock == null || !stock.Descontar(1)) return false;
+        if (stock.EsBajoStock())
+        {
+            var evento = new StockBajoEvento(insumo, stock.CantidadActual, f);
+            foreach (var obs in _observadoresStock)
+                obs.Actualizar(evento);
+        }
+        return true;
+    }
+
+    public void DescontarIngredientesPizza(Pizza pizza, Franquicia f)
+    {
+        foreach (var ing in pizza.GetIngredientes())
+        {
+            if (ing.InsumoRequerido == null) continue;
+            var stock = f.BuscarStock(ing.InsumoRequerido);
+            if (stock == null || !stock.Descontar(1)) continue;
+            if (stock.EsBajoStock())
+            {
+                var evento = new StockBajoEvento(ing.InsumoRequerido, stock.CantidadActual, f);
+                foreach (var obs in _observadoresStock)
+                    obs.Actualizar(evento);
+            }
+        }
     }
 
     public List<StockInsumo> GenerarAlertasStock(Franquicia f) => f.GetStockBajo();
