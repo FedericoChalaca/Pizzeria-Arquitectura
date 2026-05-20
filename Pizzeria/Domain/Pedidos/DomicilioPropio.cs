@@ -27,4 +27,11 @@ public class DomicilioPropio : Pedido
         Repartidor = r;
         r.MarcarOcupado();
     }
+
+    public void EstablecerDireccion(string direccion)
+    {
+        if (string.IsNullOrWhiteSpace(direccion))
+            throw new ArgumentException("La dirección es obligatoria", nameof(direccion));
+        Direccion = direccion;
+    }
 }

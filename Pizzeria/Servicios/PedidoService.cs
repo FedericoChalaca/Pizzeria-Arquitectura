@@ -36,7 +36,19 @@ public class PedidoService : IPedidoService
     {
         var pedido = _repo.ObtenerPorId(id);
         if (pedido == null) throw new InvalidOperationException($"Pedido {id} no encontrado");
+        if (pedido is Pedido p)
+            p.MarcarPagado();
         Console.WriteLine($"[PedidoService] Pedido #{id} confirmado. Total: ${pedido.CalcularTotalCliente():N0}");
+    }
+
+    public IReadOnlyList<IPedido> ObtenerPedidosActivos(Franquicia franquicia)
+    {
+        return _repo.ObtenerTodos()
+            .OfType<Pedido>()
+            .Where(p => p.Franquicia.Id == franquicia.Id && p.EstaActivo())
+            .Cast<IPedido>()
+            .ToList()
+            .AsReadOnly();
     }
 
     public double CalcularTotales(IPedido pedido) => pedido.CalcularTotalCliente();

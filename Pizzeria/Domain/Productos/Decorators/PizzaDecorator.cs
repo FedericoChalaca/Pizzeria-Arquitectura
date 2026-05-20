@@ -10,8 +10,10 @@ public abstract class PizzaDecorator : Pizza
     {
         PizzaDecorada = pizza;
         Tamano = pizza.Tamano;
+        Nombre = pizza.Nombre;
     }
 
+    public override IReadOnlyList<Ingrediente> GetIngredientes() => PizzaDecorada.GetIngredientes();
     public override void AgregarIngrediente(Ingrediente i) => PizzaDecorada.AgregarIngrediente(i);
     public override double CalcularPrecio() => PizzaDecorada.CalcularPrecio();
 }

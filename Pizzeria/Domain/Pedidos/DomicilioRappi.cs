@@ -20,4 +20,11 @@ public class DomicilioRappi : Pedido
 
     public override double CalcularCostoParaPizzeria() => CalcularTotalCliente() - CalcularComisionPlataforma();
     public double CalcularComisionPlataforma() => Convenio.CalcularComision(CalcularTotalCliente());
+
+    public void EstablecerDireccion(string direccion)
+    {
+        if (string.IsNullOrWhiteSpace(direccion))
+            throw new ArgumentException("La dirección es obligatoria", nameof(direccion));
+        Direccion = direccion;
+    }
 }

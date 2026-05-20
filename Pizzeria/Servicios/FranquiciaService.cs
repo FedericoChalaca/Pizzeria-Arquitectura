@@ -1,7 +1,9 @@
 namespace Pizzeria.Servicios;
 
+using System.Linq;
 using Pizzeria.Domain.Organizacion;
 using Pizzeria.Domain.Facturacion;
+using Pizzeria.Domain.Pedidos;
 using Pizzeria.Repositorios.Interfaces;
 
 public class FranquiciaService
@@ -15,10 +17,11 @@ public class FranquiciaService
     }
 
     public Franquicia CrearFranquicia(Empresa empresa, string nombre, string direccion,
-                                      string ciudad, string telefono)
+                                      string departamento, string ciudad, string zonaCiudad,
+                                      string telefono)
     {
         if (empresa == null) throw new ArgumentNullException(nameof(empresa));
-        var franquicia = new Franquicia(_siguienteId++, nombre, direccion, ciudad, telefono, empresa);
+        var franquicia = new Franquicia(_siguienteId++, nombre, direccion, departamento, ciudad, zonaCiudad, telefono, empresa);
         empresa.AgregarFranquicia(franquicia);
         _repo.Agregar(franquicia);
         return franquicia;
@@ -31,9 +34,25 @@ public class FranquiciaService
         f.AgregarEmpleado(e);
     }
 
-    public ReporteFranquicia GetReporte(Franquicia f, string periodo) =>
-        new ReporteFranquicia(f, periodo);
+    public ReporteFranquicia GetReporte(Franquicia f, string periodo, IEnumerable<IPedido> pedidos)
+    {
+        var ordenes = pedidos
+            .OfType<Pedido>()
+            .Where(p => p.Franquicia.Id == f.Id && p.Pagado && p.Fecha.ToString("yyyy-MM") == periodo)
+            .ToList();
 
-    public ReporteConsolidado GetReporteConsolidado(Empresa empresa, string periodo) =>
-        empresa.GetReporteConsolidado(periodo);
+        return new ReporteFranquicia(
+            f,
+            periodo,
+            ordenes.Sum(p => p.CalcularTotalCliente()),
+            ordenes.Count);
+    }
+
+    public ReporteConsolidado GetReporteConsolidado(Empresa empresa, string periodo, IEnumerable<IPedido> pedidos)
+    {
+        var reportes = empresa.GetFranquicias()
+            .Select(f => GetReporte(f, periodo, pedidos))
+            .ToList();
+        return new ReporteConsolidado(empresa, periodo, reportes);
+    }
 }

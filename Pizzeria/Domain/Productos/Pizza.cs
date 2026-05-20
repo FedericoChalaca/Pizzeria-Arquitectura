@@ -8,7 +8,7 @@ public abstract class Pizza : Producto
     protected List<Ingrediente> _ingredientes = new();
     protected IEstadoPizza? _estadoActual;
 
-    public IReadOnlyList<Ingrediente> GetIngredientes() => _ingredientes.AsReadOnly();
+    public virtual IReadOnlyList<Ingrediente> GetIngredientes() => _ingredientes.AsReadOnly();
 
     public virtual void AgregarIngrediente(Ingrediente i)
     {

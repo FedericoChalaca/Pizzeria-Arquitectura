@@ -1,3 +1,4 @@
+using System.Linq;
 using Pizzeria.Repositorios.EnMemoria;
 using Pizzeria.Domain.Pedidos.Factories;
 using Pizzeria.Domain.ValueObjects;
@@ -46,9 +47,9 @@ var inventario        = new InventarioService(ordenRepo);
 
 // ── 3. Franquicia Centro ──────────────────────────────────
 var franquiciaCentro = franquiciaService.CrearFranquicia(
-    empresa, "Pizzeria Centro", "Cra 5 #10-20", "Cartagena", "3009876543");
+    empresa, "Pizzeria Centro", "Cra 5 #10-20", "Bolívar", "Cartagena", "Centro", "3009876543");
 
-// ── 4. Empleados ──────────────────────────────────────────
+// ── 5. Empleados ──────────────────────────────────────────
 var gerente  = new Gerente(1, "Carlos Pérez", "10101010", "3001111111", 4000000, franquiciaCentro);
 var chef     = new Chef(2, "María López", "20202020", "3002222222", 2500000, franquiciaCentro, "Pizzas artesanales");
 var mesero   = new Mesero(3, "Juan García", "30303030", "3003333333", 1800000, franquiciaCentro, "Mañana");
@@ -73,13 +74,22 @@ franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoHarina, 50, 10, franqu
 franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoQueso,  20,  5, franquiciaCentro));
 franquiciaCentro.AgregarStockInsumo(new StockInsumo(insumoTomate, 30,  8, franquiciaCentro));
 
-// ── 7. Convenio Rappi ─────────────────────────────────────
+// ── 7. Distribuidor e inventario de insumos ─────────────────
+var distribuidorLocal = new Distribuidor(1, "Distribuidora Local", "3100000000", "ventas@distrilocal.com");
+var precioHarina = new PrecioMayorista(insumoHarina, distribuidorLocal, 1500, 10, DateTime.Now.AddMonths(3));
+var precioQueso = new PrecioMayorista(insumoQueso, distribuidorLocal, 12000, 5, DateTime.Now.AddMonths(3));
+var precioTomate = new PrecioMayorista(insumoTomate, distribuidorLocal, 8000, 5, DateTime.Now.AddMonths(3));
+distribuidorLocal.AgregarPrecio(precioHarina);
+distribuidorLocal.AgregarPrecio(precioQueso);
+distribuidorLocal.AgregarPrecio(precioTomate);
+
+// ── 8. Convenio Rappi ─────────────────────────────────────
 var convenioRappi = new ConvenioRappi(1, franquiciaCentro, 0.25, DateTime.Now);
 franquiciaCentro.EstablecerConvenioRappi(convenioRappi);
 
 // ── 8. Franquicia Norte ───────────────────────────────────
 var franquiciaNorte = franquiciaService.CrearFranquicia(
-    empresa, "Pizzeria Norte", "Calle 80 #45-10", "Cartagena", "3008765432");
+    empresa, "Pizzeria Norte", "Calle 80 #45-10", "Bolívar", "Cartagena", "Norte", "3008765432");
 var gerenteNorte = new Gerente(5, "Ana Martínez", "50505050", "3005555555", 4000000, franquiciaNorte);
 franquiciaService.AsignarEmpleado(franquiciaNorte, gerenteNorte);
 
@@ -89,12 +99,7 @@ inventario.SuscribirObservador(new NotificadorStockBajo());
 // ── 10. Cocina ────────────────────────────────────────────
 var cocina = new Cocina(franquiciaCentro);
 
-// ── 11. Consolas ──────────────────────────────────────────
-var consolaAdmin      = new ConsolaAdministrador(gerente, franquiciaService, inventario);
-var consolaFranquicia = new ConsolaFranquicia(empresa, franquiciaCentro, pedidoService,
-                                               facturaService, fidelizacion, inventario, cocina);
-
-// ── 12. Menú principal ────────────────────────────────────
+// ── 11. Menú principal ────────────────────────────────────
 bool salir = false;
 while (!salir)
 {
@@ -108,11 +113,50 @@ while (!salir)
 
     switch (Console.ReadLine())
     {
-        case "1": consolaAdmin.MostrarMenuAdmin(); break;
-        case "2": consolaFranquicia.MostrarMenuFranquicia(); break;
+        case "1":
+            new ConsolaAdministrador(empresa, franquiciaService, inventario, pedidoService, facturaService).MostrarMenuAdmin();
+            break;
+        case "2":
+        {
+            var franquicia = SeleccionarFranquicia(empresa);
+            if (franquicia != null)
+            {
+                var cocinaFranquicia = new Cocina(franquicia);
+                new ConsolaFranquicia(empresa, franquicia, pedidoService,
+                                       facturaService, fidelizacion, inventario, cocinaFranquicia, distribuidorLocal)
+                    .MostrarMenuFranquicia();
+            }
+            break;
+        }
         case "0": salir = true; break;
         default: Console.WriteLine("Opción inválida"); break;
     }
 }
 
 Console.WriteLine("\nHasta luego!");
+
+Franquicia? SeleccionarFranquicia(Empresa empresa)
+{
+    var franquicias = empresa.GetFranquicias();
+    if (franquicias.Count == 0)
+    {
+        Console.WriteLine("No hay franquicias registradas.");
+        return null;
+    }
+
+    Console.WriteLine("\n=== Seleccione franquicia ===");
+    foreach (var f in franquicias)
+        Console.WriteLine($"  {f.Id}. {f.Nombre} | {f.Departamento} / {f.Ciudad} ({f.ZonaCiudad})");
+
+    Console.Write("ID de franquicia: ");
+    if (!int.TryParse(Console.ReadLine(), out int id))
+    {
+        Console.WriteLine("ID inválido.");
+        return null;
+    }
+
+    var franquicia = franquicias.FirstOrDefault(f => f.Id == id);
+    if (franquicia == null)
+        Console.WriteLine("Franquicia no encontrada.");
+    return franquicia;
+}

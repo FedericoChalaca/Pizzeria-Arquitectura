@@ -16,6 +16,7 @@ public abstract class Pedido : IPedido, ISujeto<PizzaListaEvento>, Pizzeria.Doma
     public DateTime Fecha { get; private set; }
     public IMedioPago MedioPago { get; private set; }
     public string Estado { get; protected set; } = "Creado";
+    public bool Pagado { get; private set; }
 
     protected readonly List<ItemPedido> _items = new();
     private readonly List<IObservador<PizzaListaEvento>> _observadores = new();
@@ -27,7 +28,23 @@ public abstract class Pedido : IPedido, ISujeto<PizzaListaEvento>, Pizzeria.Doma
         Franquicia = franquicia;
         MedioPago = medioPago;
         Fecha = DateTime.Now;
+        Pagado = false;
     }
+
+    public void MarcarPagado()
+    {
+        if (Pagado) throw new InvalidOperationException("El pedido ya está pagado.");
+        Pagado = true;
+        Estado = "Pagado";
+    }
+
+    public void MarcarPendiente()
+    {
+        if (Pagado) throw new InvalidOperationException("No se puede marcar un pedido pagado como pendiente.");
+        Estado = "Pendiente";
+    }
+
+    public bool EstaActivo() => !Pagado;
 
     public IReadOnlyList<ItemPedido> GetItems() => _items.AsReadOnly();
 

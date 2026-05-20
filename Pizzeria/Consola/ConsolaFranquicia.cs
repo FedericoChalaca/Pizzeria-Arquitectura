@@ -23,15 +23,13 @@ public class ConsolaFranquicia
     private readonly FidelizacionService _fidelizacionService;
     private readonly InventarioService _inventarioService;
     private readonly Cocina _cocina;
+    private readonly Distribuidor _distribuidor;
 
-    private readonly Dictionary<int, MesaAbierta> _mesasAbiertas = new();
     private readonly List<Cliente> _clientes = new();
-
-    private record MesaAbierta(Local Pedido, Cliente Cliente, Mesa Mesa);
 
     public ConsolaFranquicia(Empresa empresa, Franquicia franquicia, PedidoService pedidoService,
                               FacturaService facturaService, FidelizacionService fidelizacionService,
-                              InventarioService inventarioService, Cocina cocina)
+                              InventarioService inventarioService, Cocina cocina, Distribuidor distribuidor)
     {
         _empresa = empresa;
         _franquicia = franquicia;
@@ -40,6 +38,7 @@ public class ConsolaFranquicia
         _fidelizacionService = fidelizacionService;
         _inventarioService = inventarioService;
         _cocina = cocina;
+        _distribuidor = distribuidor ?? throw new ArgumentNullException(nameof(distribuidor));
     }
 
     public void MostrarMenuFranquicia()
@@ -49,39 +48,45 @@ public class ConsolaFranquicia
         {
             Console.WriteLine("\n╔═══════════════════════════════════╗");
             Console.WriteLine($"║  FRANQUICIA: {_franquicia.Nombre,-21}║");
-            Console.WriteLine($"║  {_franquicia.Ciudad,-33}║");
+            Console.WriteLine($"║  {_franquicia.Departamento} / {_franquicia.Ciudad} ({_franquicia.ZonaCiudad}), {_franquicia.Telefono,-5} ║");
             Console.WriteLine("╚═══════════════════════════════════╝");
-            Console.WriteLine("1. Nuevo pedido");
-            Console.WriteLine("2. Agregar a mesa abierta");
-            Console.WriteLine("3. Cerrar mesa y pagar");
-            Console.WriteLine("4. Ver mesas");
-            Console.WriteLine("5. Ver pedidos");
-            Console.WriteLine("6. Ver cocina");
-            Console.WriteLine("7. Ver empleados");
+            Console.WriteLine("1. Crear pedido");
+            Console.WriteLine("2. Crear mesa");
+            Console.WriteLine("3. Añadir empleado");
+            Console.WriteLine("4. Agregar a mesa abierta");
+            Console.WriteLine("5. Cerrar mesa y pagar");
+            Console.WriteLine("6. Cobrar pedidos a domicilio");
+            Console.WriteLine("7. Ver mesas");
+            Console.WriteLine("8. Ver pedidos");
+            Console.WriteLine("9. Ver cocina");
+            Console.WriteLine("10. Ver empleados");
+            Console.WriteLine("11. Ver inventario");
+            Console.WriteLine("12. Pedir insumos");
             Console.WriteLine("0. Volver");
             Console.Write("> ");
 
             switch (Console.ReadLine())
             {
-                case "1": NuevoPedido(); break;
-                case "2": AgregarAMesaAbierta(); break;
-                case "3": CerrarMesa(); break;
-                case "4": VerMesas(); break;
-                case "5": VerPedidos(); break;
-                case "6": VerCocina(); break;
-                case "7": VerEmpleados(); break;
+                case "1": CrearPedido(); break;
+                case "2": CrearMesa(); break;
+                case "3": AgregarEmpleado(); break;
+                case "4": AgregarAMesaAbierta(); break;
+                case "5": CerrarMesa(); break;
+                case "6": CobrarDomicilios(); break;
+                case "7": VerMesas(); break;
+                case "8": VerPedidos(); break;
+                case "9": VerCocina(); break;
+                case "10": VerEmpleados(); break;
+                case "11": VerInventario(); break;
+                case "12": PedirInsumos(); break;
                 case "0": salir = true; break;
                 default: Console.WriteLine("Opción inválida"); break;
             }
         }
     }
 
-    // ── 1. Nuevo pedido ───────────────────────────────────────
-
-    private void NuevoPedido()
+    private void CrearPedido()
     {
-        Console.WriteLine("\n=== NUEVO PEDIDO ===");
-
         var cliente = SeleccionarORegistrarCliente();
         if (cliente == null) return;
 
@@ -92,121 +97,265 @@ public class ConsolaFranquicia
         Console.Write("> ");
         var tipo = Console.ReadLine() switch
         {
-            "1" => "local",
             "2" => "domicilio",
             "3" => "rappi",
             _   => "local"
         };
 
+        IMedioPago pago = SeleccionarMedioPago();
+        IPedido pedido;
+
         try
         {
-            if (tipo == "local")
-            {
-                var mesa = SeleccionarMesa();
-                if (mesa == null) return;
-
-                var pago = SeleccionarMedioPago();
-                var pedido = (Local)_pedidoService.CrearPedido(cliente, _franquicia, tipo, pago);
-                pedido.AsignarMesa(mesa);
-                mesa.Ocupar();
-                _mesasAbiertas[mesa.Numero] = new MesaAbierta(pedido, cliente, mesa);
-
-                Console.WriteLine($"\n✓ Mesa {mesa.Numero} abierta para {cliente.Nombre}.");
-                Console.WriteLine("  Usa 'Agregar a mesa abierta' para añadir productos.");
-            }
-            else
-            {
-                var pago = SeleccionarMedioPago();
-                var pedido = _pedidoService.CrearPedido(cliente, _franquicia, tipo, pago);
-
-                LoopAgregarProductos(pedido);
-
-                if (!pedido.GetItems().Any())
-                {
-                    Console.WriteLine("\n✗ Pedido sin productos. Cancelado.");
-                    return;
-                }
-
-                ProcesarPagoYConfirmar(pedido, cliente, pago);
-            }
+            pedido = _pedidoService.CrearPedido(cliente, _franquicia, tipo, pago);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"\n✗ Error: {ex.Message}");
+            Console.WriteLine($"\n✗ No se pudo crear el pedido: {ex.Message}");
+            return;
         }
+
+        if (tipo == "local")
+        {
+            var mesa = SeleccionarMesa();
+            if (mesa == null) return;
+
+            if (pedido is Local localPedido)
+            {
+                localPedido.AsignarMesa(mesa);
+                mesa.Ocupar();
+            }
+            Console.WriteLine($"\n✓ Pedido local creado con número #{pedido.Id} para Mesa {mesa.Numero}.");
+        }
+        else if (tipo == "domicilio")
+        {
+            if (pedido is DomicilioPropio domicilioPropio)
+            {
+                Console.Write("Dirección de entrega: ");
+                var direccion = Console.ReadLine() ?? "";
+                if (!string.IsNullOrWhiteSpace(direccion))
+                    domicilioPropio.EstablecerDireccion(direccion);
+            }
+            Console.WriteLine($"\n✓ Pedido a domicilio propio creado con número #{pedido.Id}.");
+        }
+        else if (tipo == "rappi")
+        {
+            if (pedido is DomicilioRappi domicilioRappi)
+            {
+                Console.Write("Dirección de entrega: ");
+                var direccion = Console.ReadLine() ?? "";
+                if (!string.IsNullOrWhiteSpace(direccion))
+                    domicilioRappi.EstablecerDireccion(direccion);
+            }
+            Console.WriteLine($"\n✓ Pedido Rappi creado con número #{pedido.Id}.");
+        }
+
+        LoopAgregarProductos(pedido);
+
+        if (!pedido.GetItems().Any())
+        {
+            Console.WriteLine("\n✗ El pedido no tiene productos. Puedes agregar productos luego.");
+            return;
+        }
+
+        Console.WriteLine($"\n✓ Pedido #{pedido.Id} actualizado. Total actual: ${pedido.CalcularTotalCliente():N0}");
+    }
+
+    private void CrearMesa()
+    {
+        Console.WriteLine("\n=== CREAR MESA ===");
+        Console.Write("Número de mesa: ");
+        if (!int.TryParse(Console.ReadLine(), out int numero) || numero <= 0)
+        {
+            Console.WriteLine("  Número inválido.");
+            return;
+        }
+
+        if (_franquicia.GetMesas().Any(m => m.Numero == numero))
+        {
+            Console.WriteLine("  Ya existe una mesa con ese número.");
+            return;
+        }
+
+        Console.Write("Capacidad: ");
+        if (!int.TryParse(Console.ReadLine(), out int capacidad) || capacidad <= 0)
+        {
+            Console.WriteLine("  Capacidad inválida.");
+            return;
+        }
+
+        int id = ObtenerSiguienteMesaId();
+        var mesa = new Mesa(id, numero, capacidad, _franquicia);
+        _franquicia.AgregarMesa(mesa);
+        Console.WriteLine($"\n✓ Mesa {mesa.Numero} creada con capacidad {mesa.Capacidad}.");
+    }
+
+    private void AgregarEmpleado()
+    {
+        Console.WriteLine("\n=== AGREGAR EMPLEADO ===");
+        Console.WriteLine("1. Gerente");
+        Console.WriteLine("2. Chef");
+        Console.WriteLine("3. Mesero");
+        Console.WriteLine("4. Repartidor");
+        Console.Write("Rol: ");
+        var opcion = Console.ReadLine();
+
+        Console.Write("Nombre: ");
+        var nombre = Console.ReadLine() ?? "";
+        if (string.IsNullOrWhiteSpace(nombre)) { Console.WriteLine("  Nombre obligatorio."); return; }
+
+        Console.Write("Cédula: ");
+        var cedula = Console.ReadLine() ?? "";
+        if (string.IsNullOrWhiteSpace(cedula)) { Console.WriteLine("  Cédula obligatoria."); return; }
+
+        Console.Write("Teléfono: ");
+        var telefono = Console.ReadLine() ?? "";
+        if (string.IsNullOrWhiteSpace(telefono)) { Console.WriteLine("  Teléfono obligatorio."); return; }
+
+        Console.Write("Salario: ");
+        if (!double.TryParse(Console.ReadLine(), out double salario) || salario <= 0)
+        {
+            Console.WriteLine("  Salario inválido.");
+            return;
+        }
+
+        int id = ObtenerSiguienteEmpleadoId();
+        Empleado empleado;
+
+        switch (opcion)
+        {
+            case "1":
+                empleado = new Gerente(id, nombre, cedula, telefono, salario, _franquicia);
+                break;
+            case "2":
+                Console.Write("Especialidad: ");
+                var especialidad = Console.ReadLine() ?? "";
+                if (string.IsNullOrWhiteSpace(especialidad)) { Console.WriteLine("  Especialidad obligatoria."); return; }
+                empleado = new Chef(id, nombre, cedula, telefono, salario, _franquicia, especialidad);
+                break;
+            case "3":
+                Console.Write("Turno: ");
+                var turno = Console.ReadLine() ?? "";
+                if (string.IsNullOrWhiteSpace(turno)) { Console.WriteLine("  Turno obligatorio."); return; }
+                empleado = new Mesero(id, nombre, cedula, telefono, salario, _franquicia, turno);
+                break;
+            case "4":
+                Console.Write("Vehículo: ");
+                var vehiculo = Console.ReadLine() ?? "";
+                if (string.IsNullOrWhiteSpace(vehiculo)) { Console.WriteLine("  Vehículo obligatorio."); return; }
+                empleado = new Repartidor(id, nombre, cedula, telefono, salario, _franquicia, vehiculo);
+                break;
+            default:
+                Console.WriteLine("  Rol inválido.");
+                return;
+        }
+
+        _franquicia.AgregarEmpleado(empleado);
+        Console.WriteLine($"\n✓ {empleado.GetRol()} {empleado.Nombre} agregado a la franquicia.");
+    }
+
+    private int ObtenerSiguienteMesaId()
+    {
+        return _franquicia.GetMesas().Any() ? _franquicia.GetMesas().Max(m => m.Id) + 1 : 1;
+    }
+
+    private int ObtenerSiguienteEmpleadoId()
+    {
+        return _franquicia.GetEmpleados().Any() ? _franquicia.GetEmpleados().Max(e => e.Id) + 1 : 1;
     }
 
     // ── 2. Agregar a mesa abierta ─────────────────────────────
 
     private void AgregarAMesaAbierta()
     {
-        if (_mesasAbiertas.Count == 0)
+        var locales = _pedidoService.ObtenerPedidosActivos(_franquicia)
+            .OfType<Local>()
+            .Where(p => p.Mesa != null)
+            .ToList();
+
+        if (locales.Count == 0)
         {
-            Console.WriteLine("\n  No hay mesas abiertas.");
+            Console.WriteLine("\n  No hay mesas abiertas en esta franquicia.");
             return;
         }
 
         Console.WriteLine("\n=== MESAS ABIERTAS ===");
-        foreach (var (num, m) in _mesasAbiertas)
-            Console.WriteLine($"  Mesa {num} — {m.Cliente.Nombre} — {m.Pedido.GetItems().Count} producto(s) — ${m.Pedido.CalcularTotalCliente():N0}");
+        foreach (var pedido in locales)
+            Console.WriteLine($"  Pedido #{pedido.Id} — Mesa {pedido.Mesa.Numero} — Cliente {pedido.Cliente.Nombre} — ${pedido.CalcularTotalCliente():N0}");
 
-        Console.Write("\n¿Número de mesa? ");
-        if (!int.TryParse(Console.ReadLine(), out int numero) || !_mesasAbiertas.ContainsKey(numero))
+        Console.Write("\n¿Pedido #? ");
+        if (!int.TryParse(Console.ReadLine(), out int id))
         {
-            Console.WriteLine("  Mesa no encontrada.");
+            Console.WriteLine("  Pedido inválido.");
             return;
         }
 
-        LoopAgregarProductos(_mesasAbiertas[numero].Pedido);
-        Console.WriteLine($"\n  Subtotal mesa {numero}: ${_mesasAbiertas[numero].Pedido.CalcularTotalCliente():N0}");
+        var orden = locales.FirstOrDefault(p => p.Id == id);
+        if (orden == null)
+        {
+            Console.WriteLine("  Pedido no encontrado.");
+            return;
+        }
+
+        LoopAgregarProductos(orden);
+        Console.WriteLine($"\n  Subtotal mesa {orden.Mesa.Numero}: ${orden.CalcularTotalCliente():N0}");
     }
 
     // ── 3. Cerrar mesa y pagar ────────────────────────────────
 
     private void CerrarMesa()
     {
-        if (_mesasAbiertas.Count == 0)
+        var locales = _pedidoService.ObtenerPedidosActivos(_franquicia)
+            .OfType<Local>()
+            .Where(p => p.Mesa != null)
+            .ToList();
+
+        if (locales.Count == 0)
         {
-            Console.WriteLine("\n  No hay mesas abiertas.");
+            Console.WriteLine("\n  No hay mesas abiertas para cobrar.");
             return;
         }
 
         Console.WriteLine("\n=== CERRAR MESA ===");
-        foreach (var (num, m) in _mesasAbiertas)
-            Console.WriteLine($"  Mesa {num} — {m.Cliente.Nombre} — ${m.Pedido.CalcularTotalCliente():N0}");
+        foreach (var pedido in locales)
+            Console.WriteLine($"  Pedido #{pedido.Id} — Mesa {pedido.Mesa.Numero} — {pedido.Cliente.Nombre} — ${pedido.CalcularTotalCliente():N0}");
 
-        Console.Write("\n¿Número de mesa a cerrar? ");
-        if (!int.TryParse(Console.ReadLine(), out int numero) || !_mesasAbiertas.ContainsKey(numero))
+        Console.Write("\n¿Pedido # a cerrar? ");
+        if (!int.TryParse(Console.ReadLine(), out int id))
         {
-            Console.WriteLine("  Mesa no encontrada.");
+            Console.WriteLine("  Pedido inválido.");
             return;
         }
 
-        var (pedido, cliente, mesa) = _mesasAbiertas[numero];
+        var pedidoSeleccionado = locales.FirstOrDefault(p => p.Id == id);
+        if (pedidoSeleccionado == null)
+        {
+            Console.WriteLine("  Pedido no encontrado.");
+            return;
+        }
 
-        if (!pedido.GetItems().Any())
+        var cliente = pedidoSeleccionado.Cliente;
+        var mesa = pedidoSeleccionado.Mesa;
+
+        if (!pedidoSeleccionado.GetItems().Any())
         {
             Console.WriteLine("\n  Mesa sin productos. Liberando sin cargo.");
             mesa.Liberar();
-            _mesasAbiertas.Remove(numero);
             return;
         }
 
-        // Resumen de productos
         Console.WriteLine("\n─── Productos ────────────────────────────");
-        foreach (var item in pedido.GetItems())
+        foreach (var item in pedidoSeleccionado.GetItems())
             Console.WriteLine($"  {item.Cantidad}x {item.Producto.Nombre,-30} ${item.Subtotal:N0}");
 
-        double subtotal = pedido.CalcularTotalCliente();
+        double subtotal = pedidoSeleccionado.CalcularTotalCliente();
         Console.WriteLine($"  {"Subtotal",-34} ${subtotal:N0}");
 
-        // Descuento cumpleaños (solo si es hoy su cumpleaños)
         double totalConDescuento = _fidelizacionService.AplicarDescuentoCumpleanos(cliente, subtotal);
         double descuentoCumple = subtotal - totalConDescuento;
         if (descuentoCumple > 0)
             Console.WriteLine($"  {"Descuento cumpleaños (10%)",-34} -${descuentoCumple:N0}");
 
-        // Canje de puntos
         double totalFinal = totalConDescuento;
         double descuentoPuntos = 0;
         if (cliente.PuntosAcumulados > 0)
@@ -225,21 +374,22 @@ public class ConsolaFranquicia
         }
 
         Console.WriteLine($"\n  {"TOTAL A PAGAR",-34} ${totalFinal:N0}");
-
-        // Medio de pago
         var pago = SeleccionarMedioPago();
         pago.ProcesarPago(totalFinal);
         _fidelizacionService.AcumularPuntos(cliente, totalFinal);
-        _pedidoService.ConfirmarPedido(pedido.Id);
+        var terminoCorrecto = _inventarioService.DescontarInsumos(pedidoSeleccionado);
+        if (!terminoCorrecto)
+            Console.WriteLine("  ⚠ Algunos insumos no se pudieron descontar porque no había suficiente stock.");
 
-        // Factura
+        _pedidoService.ConfirmarPedido(pedidoSeleccionado.Id);
+
         var resolucion = _empresa.GetResolucionVigente();
         if (resolucion != null)
         {
             try
             {
                 var factura = _facturaService.GenerarFactura(
-                    pedido, resolucion, _empresa.Nit.Valor, cliente, "000000000");
+                    pedidoSeleccionado, resolucion, _empresa.Nit.Valor, cliente, "000000000");
                 ImprimirFactura(factura, descuentoCumple, descuentoPuntos);
             }
             catch (Exception ex)
@@ -249,8 +399,97 @@ public class ConsolaFranquicia
         }
 
         mesa.Liberar();
-        _mesasAbiertas.Remove(numero);
-        Console.WriteLine($"\n✓ Mesa {numero} liberada.");
+        Console.WriteLine($"\n✓ Mesa {mesa.Numero} liberada.");
+    }
+
+    // ── 3. Cobrar pedidos a domicilio ─────────────────────────
+
+    private void CobrarDomicilios()
+    {
+        var domicilios = _pedidoService.ObtenerPedidosActivos(_franquicia)
+            .OfType<Pedido>()
+            .Where(p => p is DomicilioPropio || p is DomicilioRappi)
+            .ToList();
+
+        if (domicilios.Count == 0)
+        {
+            Console.WriteLine("\n  No hay pedidos a domicilio activos para cobrar.");
+            return;
+        }
+
+        Console.WriteLine("\n=== PEDIDOS A DOMICILIO PENDIENTES ===");
+        foreach (var pedido in domicilios)
+            Console.WriteLine($"  Pedido #{pedido.Id} — {pedido.Cliente.Nombre} — {pedido.GetType().Name} — ${pedido.CalcularTotalCliente():N0}");
+
+        Console.Write("\n¿Pedido # a cobrar? ");
+        if (!int.TryParse(Console.ReadLine(), out int id))
+        {
+            Console.WriteLine("  Pedido inválido.");
+            return;
+        }
+
+        var pedidoSeleccionado = domicilios.FirstOrDefault(p => p.Id == id);
+        if (pedidoSeleccionado == null)
+        {
+            Console.WriteLine("  Pedido no encontrado.");
+            return;
+        }
+
+        Console.WriteLine("\n─── Productos ────────────────────────────");
+        foreach (var item in pedidoSeleccionado.GetItems())
+            Console.WriteLine($"  {item.Cantidad}x {item.Producto.Nombre,-30} ${item.Subtotal:N0}");
+
+        double subtotal = pedidoSeleccionado.CalcularTotalCliente();
+        Console.WriteLine($"  {"Subtotal",-34} ${subtotal:N0}");
+
+        double totalConDescuento = _fidelizacionService.AplicarDescuentoCumpleanos(pedidoSeleccionado.Cliente, subtotal);
+        double descuentoCumple = subtotal - totalConDescuento;
+        if (descuentoCumple > 0)
+            Console.WriteLine($"  {"Descuento cumpleaños (10%)",-34} -${descuentoCumple:N0}");
+
+        double totalFinal = totalConDescuento;
+        double descuentoPuntos = 0;
+        if (pedidoSeleccionado.Cliente.PuntosAcumulados > 0)
+        {
+            Console.Write($"\n¿Canjear puntos? Tienes {pedidoSeleccionado.Cliente.PuntosAcumulados} pts = ${pedidoSeleccionado.Cliente.PuntosAcumulados * 100:N0} de descuento [s/n]: ");
+            if (Console.ReadLine()?.Trim().ToLower() == "s")
+            {
+                Console.Write("¿Cuántos puntos? ");
+                if (int.TryParse(Console.ReadLine(), out int pts) && pts > 0)
+                {
+                    double antesDeCanjes = totalFinal;
+                    totalFinal = _fidelizacionService.CanjearPuntos(pedidoSeleccionado.Cliente, pts, totalFinal);
+                    descuentoPuntos = antesDeCanjes - totalFinal;
+                }
+            }
+        }
+
+        Console.WriteLine($"\n  {"TOTAL A PAGAR",-34} ${totalFinal:N0}");
+        var pago = SeleccionarMedioPago();
+        pago.ProcesarPago(totalFinal);
+        _fidelizacionService.AcumularPuntos(pedidoSeleccionado.Cliente, totalFinal);
+        var terminoCorrecto = _inventarioService.DescontarInsumos(pedidoSeleccionado);
+        if (!terminoCorrecto)
+            Console.WriteLine("  ⚠ Algunos insumos no se pudieron descontar porque no había suficiente stock.");
+
+        _pedidoService.ConfirmarPedido(pedidoSeleccionado.Id);
+
+        var resolucion = _empresa.GetResolucionVigente();
+        if (resolucion != null)
+        {
+            try
+            {
+                var factura = _facturaService.GenerarFactura(
+                    pedidoSeleccionado, resolucion, _empresa.Nit.Valor, pedidoSeleccionado.Cliente, "000000000");
+                ImprimirFactura(factura, descuentoCumple, descuentoPuntos);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"  [Factura] No se pudo generar: {ex.Message}");
+            }
+        }
+
+        Console.WriteLine($"\n✓ Pedido #{pedidoSeleccionado.Id} cobrado.");
     }
 
     private void ImprimirFactura(Factura factura, double descuentoCumple, double descuentoPuntos)
@@ -406,6 +645,22 @@ public class ConsolaFranquicia
         }
     }
 
+    private List<Ingrediente> ObtenerIngredientesBasePizza()
+    {
+        var ingredientes = new List<Ingrediente>();
+        var insumos = _franquicia.GetStockInsumos();
+
+        var harina = insumos.FirstOrDefault(s => s.Insumo.Nombre.Contains("Harina", StringComparison.OrdinalIgnoreCase))?.Insumo;
+        var queso = insumos.FirstOrDefault(s => s.Insumo.Nombre.Contains("Queso", StringComparison.OrdinalIgnoreCase))?.Insumo;
+        var tomate = insumos.FirstOrDefault(s => s.Insumo.Nombre.Contains("Tomate", StringComparison.OrdinalIgnoreCase))?.Insumo;
+
+        if (harina != null) ingredientes.Add(new Ingrediente("Harina", 0, false, harina));
+        if (queso != null) ingredientes.Add(new Ingrediente("Queso", 0, false, queso));
+        if (tomate != null) ingredientes.Add(new Ingrediente("Salsa de tomate", 0, false, tomate));
+
+        return ingredientes;
+    }
+
     private void AgregarPizza(IPedido pedido)
     {
         Console.WriteLine("\n  Tipo:");
@@ -429,7 +684,9 @@ public class ConsolaFranquicia
         if (chef == null) { Console.WriteLine("  ✗ No hay chef disponible"); return; }
 
         IPizzaBuilder builder = tipoPizza == "2" ? new PizzaEstofadaBuilder() : new PizzaNormalBuilder();
-        Pizza pizza = new DirectorPizza(builder, chef).ConstruirEstandar(tamano);
+        var basePizza = new DirectorPizza(builder, chef).ConstruirEstandar(tamano);
+        basePizza.SetIngredientes(ObtenerIngredientesBasePizza());
+        Pizza pizza = basePizza;
 
         Console.WriteLine("\n  ¿Extra?");
         Console.WriteLine("    1) Queso Extra  (+$3.000)");
@@ -445,6 +702,13 @@ public class ConsolaFranquicia
         }
 
         pizza.CambiarEstado(new PizzaRecibida());
+        if (!_cocina.VerificarInsumos(pizza))
+        {
+            Console.WriteLine("  ✗ No hay insumos suficientes para preparar esta pizza.");
+            return;
+        }
+
+        _cocina.PrepararPizza(pizza);
         pedido.AgregarItem(pizza, 1);
         Console.WriteLine($"  ✓ {pizza.Nombre} ({tamano}) — ${pizza.CalcularPrecio():N0}");
     }
@@ -507,20 +771,28 @@ public class ConsolaFranquicia
 
     private void VerPedidos()
     {
-        Console.WriteLine("\n=== PEDIDOS ===");
-        var pedidos = _pedidoService.GetPedidos();
+        Console.WriteLine("\n=== PEDIDOS DE LA FRANQUICIA ===");
+        var pedidos = _pedidoService.GetPedidos()
+            .OfType<Pedido>()
+            .Where(p => p.Franquicia.Id == _franquicia.Id)
+            .ToList();
         if (pedidos.Count == 0) { Console.WriteLine("  No hay pedidos"); return; }
         foreach (var p in pedidos)
-            Console.WriteLine($"  Pedido #{p.Id} — ${p.CalcularTotalCliente():N0}");
+            Console.WriteLine($"  Pedido #{p.Id} — {p.GetType().Name} — Cliente {p.Cliente.Nombre} — ${p.CalcularTotalCliente():N0} — Estado: {p.Estado}");
     }
 
     private void VerMesas()
     {
         Console.WriteLine("\n=== MESAS ===");
+        var ordenesLocales = _pedidoService.ObtenerPedidosActivos(_franquicia)
+            .OfType<Local>()
+            .Where(p => p.Mesa != null)
+            .ToDictionary(p => p.Mesa.Numero);
+
         foreach (var m in _franquicia.GetMesas())
         {
-            var info = _mesasAbiertas.TryGetValue(m.Numero, out var ma)
-                ? $" — {ma.Cliente.Nombre} (${ma.Pedido.CalcularTotalCliente():N0})"
+            var info = ordenesLocales.TryGetValue(m.Numero, out var pedido)
+                ? $" — Ocupada por {pedido.Cliente.Nombre} (${pedido.CalcularTotalCliente():N0})"
                 : "";
             Console.WriteLine($"  Mesa {m.Numero} (cap. {m.Capacidad}): {m.GetEstado()}{info}");
         }
@@ -538,6 +810,83 @@ public class ConsolaFranquicia
         Console.Write("> ");
         if (Console.ReadLine() == "1")
             _cocina.DeshacerUltimo();
+    }
+
+    private void VerInventario()
+    {
+        Console.WriteLine("\n=== INVENTARIO FRANQUICIA ===");
+        var stock = _franquicia.GetStockInsumos();
+        if (!stock.Any())
+        {
+            Console.WriteLine("  No hay insumos registrados.");
+            return;
+        }
+        foreach (var item in stock)
+        {
+            var alerta = item.EsBajoStock() ? "⚠" : "";
+            Console.WriteLine($"  - {item.Insumo.Nombre}: {item.CantidadActual} {item.Insumo.UnidadMedida} (mínimo {item.CantidadMinima}) {alerta}");
+        }
+    }
+
+    private void PedirInsumos()
+    {
+        var stock = _franquicia.GetStockInsumos();
+        if (!stock.Any())
+        {
+            Console.WriteLine("\n  No hay insumos registrados para esta franquicia.");
+            return;
+        }
+
+        Console.WriteLine("\n=== PEDIR INSUMOS ===");
+        for (int i = 0; i < stock.Count; i++)
+        {
+            var s = stock[i];
+            var precio = _distribuidor.GetPrecioVigente(s.Insumo);
+            var precioTexto = precio != null ? $"${precio.GetPrecio():N0} / {s.Insumo.UnidadMedida} (mín. {precio.CantidadMinimaPedido})" : "precio no disponible";
+            Console.WriteLine($"  {i + 1}) {s.Insumo.Nombre} — {precioTexto}");
+        }
+        Console.Write("Seleccione insumo: ");
+        if (!int.TryParse(Console.ReadLine(), out int opcion) || opcion < 1 || opcion > stock.Count)
+        {
+            Console.WriteLine("  Opción inválida.");
+            return;
+        }
+
+        var stockSeleccionado = stock[opcion - 1];
+        Console.Write("Cantidad a pedir: ");
+        if (!double.TryParse(Console.ReadLine(), out double cantidad) || cantidad <= 0)
+        {
+            Console.WriteLine("  Cantidad inválida.");
+            return;
+        }
+
+        var precioMayorista = _distribuidor.GetPrecioVigente(stockSeleccionado.Insumo);
+        double precioUnitario;
+        if (precioMayorista == null)
+        {
+            Console.Write("Precio unitario no disponible. Ingrese precio: ");
+            if (!double.TryParse(Console.ReadLine(), out precioUnitario) || precioUnitario <= 0)
+            {
+                Console.WriteLine("  Precio inválido.");
+                return;
+            }
+        }
+        else
+        {
+            precioUnitario = precioMayorista.GetPrecio();
+            if (cantidad < precioMayorista.CantidadMinimaPedido)
+            {
+                Console.WriteLine($"  La cantidad mínima de pedido para este insumo es {precioMayorista.CantidadMinimaPedido}.");
+                return;
+            }
+        }
+
+        var item = new ItemOrden(stockSeleccionado.Insumo, cantidad, precioUnitario);
+        var orden = _inventarioService.CrearOrdenCompra(_franquicia, _distribuidor, new List<ItemOrden> { item });
+        stockSeleccionado.Reabastecer(cantidad);
+
+        Console.WriteLine($"\n✓ Orden de compra creada (#{orden.Id}) para {stockSeleccionado.Insumo.Nombre}.");
+        Console.WriteLine($"  Cantidad: {cantidad} {stockSeleccionado.Insumo.UnidadMedida} — Total: ${item.Subtotal:N0}");
     }
 
     private void VerEmpleados()

@@ -7,7 +7,9 @@ public class Franquicia : Pizzeria.Domain.Shared.IAggregateRoot
     public int Id { get; private set; }
     public string Nombre { get; private set; }
     public string Direccion { get; private set; }
+    public string Departamento { get; private set; }
     public string Ciudad { get; private set; }
+    public string ZonaCiudad { get; private set; }
     public string Telefono { get; private set; }
     public Empresa Empresa { get; private set; }
     public ConvenioRappi? ConvenioRappi { get; private set; }
@@ -16,12 +18,15 @@ public class Franquicia : Pizzeria.Domain.Shared.IAggregateRoot
     private readonly List<Empleado> _empleados = new();
     private readonly List<StockInsumo> _stockInsumos = new();
 
-    public Franquicia(int id, string nombre, string direccion, string ciudad, string telefono, Empresa empresa)
+    public Franquicia(int id, string nombre, string direccion, string departamento,
+                       string ciudad, string zonaCiudad, string telefono, Empresa empresa)
     {
         Id = id;
         Nombre = nombre;
         Direccion = direccion;
+        Departamento = departamento;
         Ciudad = ciudad;
+        ZonaCiudad = zonaCiudad;
         Telefono = telefono;
         Empresa = empresa;
     }
