@@ -186,8 +186,8 @@ O visualiza directamente en GitHub (soporta Mermaid nativo).
 ## 👥 Autores
 
 **Proyecto académico UPB - Arquitectura de Software**
-- Edgar F. Martínez Torres
-- Nicolás Castrillón
+- Federico martinez lopez
+- Sara Diaz
 - David de la Cuesta
 
 ## 📝 Licencia
@@ -197,4 +197,5 @@ Proyecto académico - Universidad Pontificia Bolivariana (UPB)
 ---
 
 **Fecha de entrega:** Mayo 2026  
-**Asignatura:** Tópicos Avanzados de Base de Datos (NRC 25612/26025)
+**Asignatura:** Arquitectura de software
+
